@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raceway — Multiplayer Racing</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#08080f;color:#fff;font-family:'Inter',sans-serif;overflow:hidden;height:100vh;user-select:none}
+canvas{display:block}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.screen.hidden{display:none}
+.neon{color:#e8ff00;text-shadow:0 0 20px rgba(232,255,0,0.4)}
+.logo{font-size:clamp(36px,8vw,64px);font-weight:900;letter-spacing:8px;color:#e8ff00}
+.logo-sub{font-size:11px;letter-spacing:6px;color:#555;margin-top:4px;text-transform:uppercase}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:320px;height:52px;border-radius:12px;font-size:15px;font-weight:700;letter-spacing:.5px;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:#e8ff00;color:#08080f}
+.btn-primary:hover{background:#f5ff4d;transform:translateY(-1px)}
+.btn-outline{background:transparent;color:#fff;border:1.5px solid #2a2a38}
+.btn-outline:hover{border-color:#555;background:rgba(255,255,255,.04)}
+.btn-danger{background:transparent;color:#ff3b30;border:1.5px solid rgba(255,59,48,.3)}
+.btn-danger:hover{background:rgba(255,59,48,.1)}
+input{width:100%;max-width:320px;height:48px;background:#1a1a22;border:1.5px solid #2a2a38;border-radius:12px;color:#fff;font-size:15px;padding:0 16px;outline:none;transition:border-color .2s}
+input:focus{border-color:#e8ff00}
+input::placeholder{color:#444}
+.gap8{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+.gap16{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
+.label{font-size:11px;letter-spacing:2px;color:#555;text-transform:uppercase;align-self:flex-start;max-width:320px;width:100%}
+.card{background:#12121a;border:1px solid #2a2a38;border-radius:16px;padding:20px;width:100%;max-width:320px}
+.code-display{font-size:32px;font-weight:900;letter-spacing:12px;color:#e8ff00;background:#08080f;border-radius:10px;padding:14px;text-align:center;cursor:pointer}
+.player-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;background:#08080f;margin-bottom:6px}
+.color-dot{width:36px;height:36px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px}
+.badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.badge-ready{background:rgba(232,255,0,.15);color:#e8ff00}
+.badge-wait{background:rgba(255,255,255,.06);color:#666}
+.badge-host{background:rgba(0,212,255,.15);color:#00d4ff}
+.row{display:flex;align-items:center;gap:10px;width:100%;max-width:320px}
+.seg-btn{flex:1;height:40px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;border:1.5px solid #2a2a38;background:#1a1a22;color:#fff;transition:all .1s}
+.seg-btn.active{background:#e8ff00;color:#08080f;border-color:#e8ff00}
+.colors-row{display:flex;gap:8px;flex-wrap:wrap;max-width:320px;width:100%}
+.col-btn{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:all .1s;flex-shrink:0}
+.col-btn.active{border-color:#fff;transform:scale(1.15)}
+#game-canvas{width:100%;height:100%;position:absolute;inset:0}
+.hud{position:absolute;pointer-events:none}
+.hud-top{top:0;left:0;right:0;padding:8px 12px;display:flex;align-items:center;gap:10px;background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent)}
+.hud-badge{background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:4px 10px}
+.hud-timer{font-size:16px;font-weight:700;font-family:monospace;color:#fff;background:rgba(0,0,0,.55);padding:5px 12px;border-radius:8px;margin-left:auto}
+.speedo{position:absolute;bottom:170px;left:16px;width:88px;height:88px;background:rgba(0,0,0,.65);border-radius:50%;border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.speedo-num{font-size:22px;font-weight:900;color:#fff;line-height:1}
+.speedo-unit{font-size:9px;color:#555;letter-spacing:1px}
+.speedo-ring{position:absolute;inset:0}
+.ctrl-area{position:absolute;bottom:16px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;pointer-events:auto}
+.ctrl-group{display:flex;gap:10px}
+.ctrl-btn{width:70px;height:70px;border-radius:14px;background:rgba(0,0,0,.55);border:1.5px solid rgba(255,255,255,.18);color:#fff;font-size:10px;font-weight:800;letter-spacing:1px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;-webkit-tap-highlight-color:transparent;touch-action:none;transition:all .08s;user-select:none}
+.ctrl-btn.pressed{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.6)}
+.ctrl-btn.gas{border-color:rgba(232,255,0,.4);color:#e8ff00}
+.ctrl-btn.gas.pressed{background:rgba(232,255,0,.25);border-color:#e8ff00}
+.ctrl-btn.brk{border-color:rgba(255,59,48,.35);color:#ff3b30}
+.ctrl-btn.brk.pressed{background:rgba(255,59,48,.2);border-color:#ff3b30}
+.ctrl-arrow{font-size:22px;line-height:1}
+.pause-btn{position:absolute;top:8px;right:12px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.15);color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px}
+.overlay.hidden{display:none}
+.overlay-box{background:#12121a;border:1px solid #2a2a38;border-radius:20px;padding:28px;width:260px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.big-num{font-size:96px;font-weight:900;color:#e8ff00;line-height:1}
+.finish-emoji{font-size:56px;line-height:1}
+.track-opt{width:100%;max-width:320px;padding:12px 14px;border-radius:10px;background:#1a1a22;border:1.5px solid #2a2a38;cursor:pointer;display:flex;align-items:center;gap:12px;transition:all .1s}
+.track-opt.active{border-color:#e8ff00;background:rgba(232,255,0,.06)}
+.back-btn{position:absolute;top:16px;left:16px;width:36px;height:36px;border-radius:50%;background:#1a1a22;border:1px solid #2a2a38;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:10}
+.err{color:#ff3b30;font-size:13px;text-align:center}
+.txt-muted{color:#555;font-size:13px}
+.sep{display:flex;align-items:center;gap:10px;width:100%;max-width:320px;color:#333;font-size:12px}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:#2a2a38}
+.lap-bar{position:absolute;top:50px;left:0;right:0;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.lap-dot{width:8px;height:8px;border-radius:50%;background:#333;transition:.3s}
+.lap-dot.done{background:#e8ff00}
+.lap-dot.current{background:#fff}
+</style>
+</head>
+<body>
+<canvas id="game-canvas" class="hidden"></canvas>
+
+<!-- HOME -->
+<div id="home" class="screen">
+  <div class="logo">RACEWAY</div>
+  <div class="logo-sub">Multiplayer Racing</div>
+  <div style="height:clamp(20px,4vw,40px)"></div>
+  <div style="width:280px;height:130px;margin-bottom:clamp(20px,4vw,40px)">
+    <canvas id="car-canvas" width="280" height="130"></canvas>
+  </div>
+  <div class="gap16" style="width:100%">
+    <button class="btn btn-primary" onclick="showCreate()">&#x2295; CREATE ROOM</button>
+    <button class="btn btn-outline" onclick="showJoin()">&#x2192; JOIN WITH CODE</button>
+    <div class="sep">or</div>
+    <button class="btn btn-outline" style="border-color:transparent;color:#444" onclick="startSolo()">Practice solo &rsaquo;</button>
+  </div>
+</div>
+
+<!-- CREATE -->
+<div id="create-screen" class="screen hidden" style="overflow-y:auto;justify-content:flex-start;padding-top:60px">
+  <button class="back-btn" onclick="showHome()">&#8592;</button>
+  <div class="logo" style="font-size:26px;letter-spacing:4px;margin-bottom:24px">CREATE ROOM</div>
+  <div class="gap16" style="width:100%">
+    <div class="label">Your driver name</div>
+    <input id="cr-name" placeholder="Driver Name" value="Racer 1" maxlength="16">
+    <div class="label">Car color</div>
+    <div class="colors-row" id="cr-colors"></div>
+    <div class="label">Room name</div>
+    <input id="cr-room" placeholder="Room Name" value="Speed Racers" maxlength="20">
+    <div class="label">Max players</div>
+    <div class="row" id="cr-players"></div>
+    <div class="label">Laps</div>
+    <div class="row" id="cr-laps"></div>
+    <div class="label">Track</div>
+    <div id="cr-tracks" style="width:100%;max-width:320px;display:flex;flex-direction:column;gap:8px"></div>
+    <div style="height:8px"></div>
+    <button class="btn btn-primary" onclick="doCreateRoom()">CREATE ROOM &#x2192;</button>
+    <div style="height:20px"></div>
+  </div>
+</div>
+
+<!-- JOIN -->
+<div id="join-screen" class="screen hidden">
+  <button class="back-btn" onclick="showHome()">&#8592;</button>
+  <div class="logo" style="font-size:26px;letter-spacing:4px;margin-bottom:24px">JOIN ROOM</div>
+  <div class="gap16">
+    <div class="label">Your driver name</div>
+    <input id="join-name" placeholder="Driver Name" value="Racer 2" maxlength="16">
+    <div class="label">Car color</div>
+    <div class="colors-row" id="join-colors"></div>
+    <div class="label">Room code</div>
+    <input id="join-code" placeholder="ABC123" maxlength="6" style="text-transform:uppercase;letter-spacing:8px;font-size:22px;font-weight:700;color:#e8ff00;text-align:center">
+    <div id="join-err" class="err"></div>
+    <button class="btn btn-primary" onclick="doJoinRoom()">JOIN RACE &#x2192;</button>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div id="lobby-screen" class="screen hidden" style="overflow-y:auto;justify-content:flex-start;padding-top:60px">
+  <button class="back-btn" onclick="leaveRoom()">&#8592;</button>
+  <div id="lobby-title" class="logo" style="font-size:22px;letter-spacing:3px;margin-bottom:6px">LOBBY</div>
+  <div id="lobby-track" class="txt-muted" style="margin-bottom:20px"></div>
+  <div class="gap8" style="width:100%;margin-bottom:16px">
+    <div class="label">Room code — tap to copy &amp; share</div>
+    <div class="code-display card" id="lobby-code" onclick="copyCode()" style="width:100%;max-width:320px"></div>
+    <div class="txt-muted" style="font-size:12px;text-align:center">Open this page in another tab and use this code to join</div>
+  </div>
+  <div class="label">PLAYERS</div>
+  <div id="lobby-players" style="width:100%;max-width:320px;margin-top:10px;margin-bottom:16px"></div>
+  <div id="lobby-actions" style="width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px"></div>
+  <div style="height:20px"></div>
+</div>
+
+<!-- GAME -->
+<div id="game-screen" class="screen hidden" style="padding:0">
+  <div class="hud" style="position:absolute;inset:0;pointer-events:none">
+    <div class="hud-top hud">
+      <div class="hud-badge"><span id="hud-pos" style="color:#e8ff00;font-size:16px;font-weight:900">1ST</span><span style="color:#444;font-size:11px"> / </span><span id="hud-players" style="color:#555;font-size:12px">1</span></div>
+      <div class="hud-badge" style="display:flex;align-items:center;gap:6px">
+        <span style="color:#555;font-size:11px">LAP</span>
+        <span id="hud-lap" style="font-weight:800;font-size:15px">1/3</span>
+      </div>
+      <div class="hud-timer" id="hud-timer">0:00.00</div>
+    </div>
+    <div class="lap-bar" id="lap-bar"></div>
+    <div class="speedo" id="speedo">
+      <svg class="speedo-ring" viewBox="0 0 88 88"><circle cx="44" cy="44" r="38" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/><circle id="speed-arc" cx="44" cy="44" r="38" fill="none" stroke="#e8ff00" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 239" stroke-dashoffset="60" transform="rotate(-225 44 44)"/></svg>
+      <div class="speedo-num" id="spd-num">0</div>
+      <div class="speedo-unit">km/h</div>
+    </div>
+  </div>
+  <div class="ctrl-area">
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="btn-left" ontouchstart="setCtrl('left',true)" ontouchend="setCtrl('left',false)" onmousedown="setCtrl('left',true)" onmouseup="setCtrl('left',false)" onmouseleave="setCtrl('left',false)"><div class="ctrl-arrow">&#8592;</div><div>LEFT</div></button>
+      <button class="ctrl-btn" id="btn-right" ontouchstart="setCtrl('right',true)" ontouchend="setCtrl('right',false)" onmousedown="setCtrl('right',true)" onmouseup="setCtrl('right',false)" onmouseleave="setCtrl('right',false)"><div class="ctrl-arrow">&#8594;</div><div>RIGHT</div></button>
+    </div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn brk" id="btn-brk" ontouchstart="setCtrl('brk',true)" ontouchend="setCtrl('brk',false)" onmousedown="setCtrl('brk',true)" onmouseup="setCtrl('brk',false)" onmouseleave="setCtrl('brk',false)"><div class="ctrl-arrow">&#8595;</div><div>BRK</div></button>
+      <button class="ctrl-btn gas" id="btn-gas" ontouchstart="setCtrl('gas',true)" ontouchend="setCtrl('gas',false)" onmousedown="setCtrl('gas',true)" onmouseup="setCtrl('gas',false)" onmouseleave="setCtrl('gas',false)"><div class="ctrl-arrow">&#8593;</div><div>GAS</div></button>
+    </div>
+  </div>
+  <button class="pause-btn" onclick="togglePause()" style="pointer-events:auto">&#9646;&#9646;</button>
+</div>
+
+<!-- Overlays -->
+<div id="countdown-overlay" class="overlay hidden">
+  <div style="color:#777;font-size:14px;letter-spacing:6px;text-transform:uppercase">Get ready</div>
+  <div class="big-num" id="countdown-num">3</div>
+</div>
+<div id="pause-overlay" class="overlay hidden">
+  <div class="overlay-box">
+    <div style="font-size:22px;font-weight:900;letter-spacing:4px">PAUSED</div>
+    <button class="btn btn-primary" onclick="togglePause()">RESUME</button>
+    <button class="btn btn-danger" onclick="quitRace()">QUIT RACE</button>
+  </div>
+</div>
+<div id="finish-overlay" class="overlay hidden">
+  <div class="overlay-box">
+    <div class="finish-emoji" id="finish-medal">&#127942;</div>
+    <div style="font-size:20px;font-weight:900;letter-spacing:2px">RACE FINISHED!</div>
+    <div id="finish-pos" style="color:#e8ff00;font-size:18px;font-weight:700"></div>
+    <div id="finish-time" style="color:#555;font-size:14px"></div>
+    <button class="btn btn-primary" onclick="quitRace()">BACK TO HOME</button>
+  </div>
+</div>
+
+<script>
+const COLORS=['#e8ff00','#00d4ff','#ff3b30','#ff6b00','#a855f7','#00ff88','#ff2d78','#ffffff'];
+const TRACKS=[{n:'City Circuit',i:'🏙️',d:'Urban twists'},{n:'Desert Storm',i:'🏜️',d:'High-speed oval'},{n:'Night Cruise',i:'🌃',d:'Neon boulevard'},{n:'Mountain Pass',i:'⛰️',d:'Hairpin bends'}];
+let crColor=COLORS[0],joinColor=COLORS[0],crMaxPlayers=4,crLaps=3,crTrack='City Circuit';
+let myId=Math.random().toString(36).slice(2,10);
+let myRoom=null,isHost=false,myName='',myColor='',bc=null;
+
+function genCode(){return Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ234567'[Math.floor(Math.random()*30)]).join('')}
+function setScreen(id){['home','create-screen','join-screen','lobby-screen','game-screen'].forEach(s=>document.getElementById(s).classList[s===id?'remove':'add']('hidden'));document.getElementById('game-canvas').classList[id==='game-screen'?'remove':'add']('hidden')}
+function showHome(){if(bc)bc.close();bc=null;myRoom=null;setScreen('home')}
+
+function showCreate(){
+  buildColorPicker('cr-colors','cr');
+  buildSegs('cr-players',['2','3','4','6','8'],v=>{crMaxPlayers=parseInt(v)},'4');
+  buildSegs('cr-laps',['1','2','3','5'],v=>{crLaps=parseInt(v)},'3');
+  buildTracks();
+  setScreen('create-screen');
+}
+function showJoin(){buildColorPicker('join-colors','join');setScreen('join-screen')}
+
+function buildColorPicker(elId,prefix){
+  let el=document.getElementById(elId);el.innerHTML='';
+  COLORS.forEach(c=>{
+    let b=document.createElement('button');
+    let cur=prefix==='cr'?crColor:joinColor;
+    b.className='col-btn'+(c===cur?' active':'');
+    b.style.background=c;
+    b.onclick=()=>{
+      if(prefix==='cr')crColor=c;else joinColor=c;
+      el.querySelectorAll('.col-btn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+    };
+    el.appendChild(b);
+  });
+}
+function buildSegs(elId,opts,cb,def){
+  let el=document.getElementById(elId);el.innerHTML='';
+  opts.forEach(o=>{
+    let b=document.createElement('button');
+    b.className='seg-btn'+(o===def?' active':'');
+    b.textContent=o;
+    b.onclick=()=>{el.querySelectorAll('.seg-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');cb(o)};
+    el.appendChild(b);
+  });
+}
+function buildTracks(){
+  let el=document.getElementById('cr-tracks');el.innerHTML='';
+  TRACKS.forEach(t=>{
+    let d=document.createElement('div');
+    d.className='track-opt'+(t.n===crTrack?' active':'');
+    d.innerHTML=`<span style="font-size:22px">${t.i}</span><div><div style="font-weight:600;font-size:14px">${t.n}</div><div style="font-size:12px;color:#555">${t.d}</div></div>${t.n===crTrack?'<span style="margin-left:auto;color:#e8ff00">✓</span>':''}`;
+    d.onclick=()=>{crTrack=t.n;buildTracks()};
+    el.appendChild(d);
+  });
+}
+
+function doCreateRoom(){
+  myName=document.getElementById('cr-name').value.trim()||'Racer';
+  myColor=crColor;isHost=true;
+  let code=genCode();
+  let room={code,name:document.getElementById('cr-room').value.trim()||'Race Room',hostId:myId,track:crTrack,laps:crLaps,maxPlayers:crMaxPlayers,status:'waiting',players:{}};
+  room.players[myId]={id:myId,name:myName,color:myColor,ready:true,host:true};
+  myRoom=room;
+  localStorage.setItem('room_'+code,JSON.stringify(room));
+  openBC(code);
+  showLobby();
+}
+
+function doJoinRoom(){
+  let code=document.getElementById('join-code').value.toUpperCase().trim();
+  myName=document.getElementById('join-name').value.trim()||'Racer';
+  let err=document.getElementById('join-err');err.textContent='';
+  if(code.length<4){err.textContent='Enter the room code';return}
+  let data=localStorage.getItem('room_'+code);
+  if(!data){err.textContent='Room not found — make sure the host has created it in this browser.';return}
+  let room=JSON.parse(data);
+  if(Object.keys(room.players).length>=room.maxPlayers){err.textContent='Room is full!';return}
+  myColor=joinColor;isHost=false;
+  room.players[myId]={id:myId,name:myName,color:myColor,ready:false,host:false};
+  localStorage.setItem('room_'+room.code,JSON.stringify(room));
+  myRoom=room;
+  openBC(room.code);
+  bc.postMessage({type:'join',room:JSON.parse(JSON.stringify(myRoom))});
+  showLobby();
+}
+
+function openBC(code){
+  if(bc)bc.close();
+  bc=new BroadcastChannel('raceway_'+code);
+  bc.onmessage=e=>{
+    let m=e.data;
+    if(m.type==='join'||m.type==='update'){myRoom=m.room;if(myRoom.players[myId])renderLobby()}
+    else if(m.type==='start'){myRoom=m.room;startRace()}
+    else if(m.type==='pos'){if(remotePlayers)remotePlayers[m.id]={x:m.x,pos:m.pos,speed:m.speed,lap:m.lap,color:m.color,name:m.name}}
+    else if(m.type==='leave'){if(myRoom&&myRoom.players){delete myRoom.players[m.id];localStorage.setItem('room_'+myRoom.code,JSON.stringify(myRoom));renderLobby()}}
+  };
+}
+
+function leaveRoom(){
+  if(bc&&myRoom){
+    bc.postMessage({type:'leave',id:myId});
+    let room=JSON.parse(localStorage.getItem('room_'+myRoom.code)||'{}');
+    if(room.players)delete room.players[myId];
+    localStorage.setItem('room_'+myRoom.code,JSON.stringify(room));
+  }
+  showHome();
+}
+
+function showLobby(){
+  setScreen('lobby-screen');
+  document.getElementById('lobby-title').textContent=(myRoom.name||'Lobby').toUpperCase();
+  document.getElementById('lobby-track').textContent=myRoom.track+' • '+myRoom.laps+' laps';
+  document.getElementById('lobby-code').textContent=myRoom.code;
+  renderLobby();
+}
+
+function renderLobby(){
+  let el=document.getElementById('lobby-players');el.innerHTML='';
+  let players=Object.values(myRoom.players);
+  players.forEach(p=>{
+    let row=document.createElement('div');row.className='player-row';
+    let isMe=p.id===myId;
+    row.innerHTML=`<div class="color-dot" style="background:${p.color}">🚗</div><div style="flex:1"><div style="font-weight:600;font-size:14px">${p.name}${isMe?' <span style="font-size:10px;color:#e8ff00;font-weight:700;background:rgba(232,255,0,.1);padding:1px 6px;border-radius:4px">YOU</span>':''}</div></div><span class="badge ${p.host?'badge-host':p.ready?'badge-ready':'badge-wait'}">${p.host?'👑 Host':p.ready?'✅ Ready':'⏳ Waiting'}</span>`;
+    el.appendChild(row);
+  });
+  for(let i=players.length;i<myRoom.maxPlayers;i++){
+    let row=document.createElement('div');row.className='player-row';row.style.opacity='.4';
+    row.innerHTML=`<div class="color-dot" style="background:#2a2a38"></div><div style="color:#444;font-size:14px">Waiting for player...</div>`;
+    el.appendChild(row);
+  }
+  let act=document.getElementById('lobby-actions');act.innerHTML='';
+  let me=myRoom.players[myId];
+  if(isHost){
+    let b=document.createElement('button');b.className='btn btn-primary';
+    b.innerHTML='🏁 START RACE';
+    b.onclick=()=>hostStartRace();
+    act.appendChild(b);
+    let t=document.createElement('div');t.className='txt-muted';t.style.textAlign='center';
+    t.textContent='Invite friends: open this page in another browser tab and enter the code above.';
+    act.appendChild(t);
+  } else {
+    let b=document.createElement('button');b.className='btn '+(me&&me.ready?'btn-danger':'btn-primary');
+    b.textContent=me&&me.ready?'NOT READY':'READY UP';
+    b.onclick=()=>toggleReady();
+    act.appendChild(b);
+  }
+}
+
+function copyCode(){
+  if(navigator.clipboard)navigator.clipboard.writeText(myRoom.code).catch(()=>{});
+  let el=document.getElementById('lobby-code');
+  let orig=el.textContent;el.textContent='Copied!';el.style.color='#fff';
+  setTimeout(()=>{el.textContent=orig;el.style.color='#e8ff00'},1200);
+}
+
+function toggleReady(){
+  let room=JSON.parse(localStorage.getItem('room_'+myRoom.code)||'{}');
+  let p=room.players[myId];if(!p)return;
+  p.ready=!p.ready;
+  myRoom.players[myId]=p;
+  localStorage.setItem('room_'+room.code,JSON.stringify(room));
+  bc.postMessage({type:'update',room:JSON.parse(JSON.stringify(myRoom))});
+  renderLobby();
+}
+
+function hostStartRace(){
+  let room=JSON.parse(localStorage.getItem('room_'+myRoom.code)||'{}');
+  room.status='racing';myRoom=room;
+  localStorage.setItem('room_'+room.code,JSON.stringify(room));
+  bc.postMessage({type:'start',room:JSON.parse(JSON.stringify(myRoom))});
+  startRace();
+}
+
+// ════════════════════════════════════════
+// GAME ENGINE
+// ════════════════════════════════════════
+const SEGS=300,SEG_LEN=200,TRACK_LEN=300*200,ROAD_W=2000,CAM_H=1500,DRAW_DIST=120;
+let pos=0,speed=0,px=0,lap=0,finished=false,paused=false;
+let gasOn=false,brkOn=false,leftOn=false,rightOn=false;
+let elapsed=0,startTime=0,racePos=1;
+let remotePlayers={};
+let syncTimer=null,animId=null,prevT=0;
+let totalLaps=3;
+
+function startRace(){
+  setScreen('game-screen');
+  pos=0;speed=0;px=0;lap=0;finished=false;paused=false;prevT=0;
+  remotePlayers={};
+  totalLaps=myRoom?myRoom.laps:3;
+  buildLapBar();
+  let canvas=document.getElementById('game-canvas');
+  canvas.width=window.innerWidth;canvas.height=window.innerHeight;
+  let cd=document.getElementById('countdown-overlay'),n=document.getElementById('countdown-num');
+  cd.classList.remove('hidden');
+  let c=3;n.textContent=c;
+  let t=setInterval(()=>{c--;if(c>0)n.textContent=c;else{clearInterval(t);cd.classList.add('hidden');startTime=performance.now();requestAnimationFrame(gameLoop)}},1000);
+  if(syncTimer)clearInterval(syncTimer);
+  syncTimer=setInterval(syncPos,150);
+}
+
+function startSolo(){
+  myRoom=null;myName='Driver';myColor='#e8ff00';totalLaps=3;
+  setScreen('game-screen');pos=0;speed=0;px=0;lap=0;finished=false;paused=false;prevT=0;remotePlayers={};
+  buildLapBar();
+  let c=document.getElementById('game-canvas');c.width=window.innerWidth;c.height=window.innerHeight;
+  let cd=document.getElementById('countdown-overlay'),n=document.getElementById('countdown-num');
+  cd.classList.remove('hidden');let cnt=3;n.textContent=cnt;
+  let t=setInterval(()=>{cnt--;if(cnt>0)n.textContent=cnt;else{clearInterval(t);cd.classList.add('hidden');startTime=performance.now();requestAnimationFrame(gameLoop)}},1000);
+}
+
+function buildLapBar(){
+  let el=document.getElementById('lap-bar');el.innerHTML='';
+  for(let i=0;i<totalLaps;i++){let d=document.createElement('div');d.className='lap-dot';d.id='lap-d-'+i;el.appendChild(d)}
+}
+function updateLapBar(){
+  for(let i=0;i<totalLaps;i++){let d=document.getElementById('lap-d-'+i);if(!d)continue;d.className='lap-dot'+(i<lap?' done':i===lap?' current':'')}
+}
+
+function syncPos(){
+  if(!bc||!myRoom)return;
+  bc.postMessage({type:'pos',id:myId,x:px,pos:pos,speed:speed,lap:lap,color:myColor,name:myName});
+}
+
+function gameLoop(t){
+  if(finished||paused)return;
+  let dt=prevT===0?0.016:Math.min((t-prevT)/1000,0.05);
+  prevT=t;
+  updatePhysics(dt);
+  elapsed=performance.now()-startTime;
+  render();
+  updateHUD();
+  animId=requestAnimationFrame(gameLoop);
+}
+
+function updatePhysics(dt){
+  const MAX=850,ACC=300,BRK=520,FRI=90;
+  if(gasOn)speed+=ACC*dt;
+  else if(brkOn)speed-=BRK*dt;
+  else speed-=FRI*dt;
+  speed=Math.max(0,Math.min(MAX,speed));
+  if(speed>5){
+    let str=1.8*dt*(1-speed/(MAX*1.8));
+    if(leftOn)px=Math.max(-1,px-str);
+    if(rightOn)px=Math.min(1,px+str);
+  }
+  px*=0.997;
+  if(Math.abs(px)>0.85)speed*=0.975;
+  pos+=speed*dt;
+  while(pos>=TRACK_LEN*(lap+1)){lap++;updateLapBar();if(lap>=totalLaps){finishRace();return}}
+}
+
+function render(){
+  let cv=document.getElementById('game-canvas');
+  let ctx=cv.getContext('2d');
+  let W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  drawSky(ctx,W,H);
+  let segs=buildSegData();
+  let camZ=pos%TRACK_LEN;
+  let si=Math.floor(camZ/SEG_LEN);
+  let maxY=H;
+  for(let i=0;i<DRAW_DIST;i++){
+    let idx=(si+i)%SEGS;
+    let seg=segs[idx];
+    let relZ=idx*SEG_LEN-camZ;
+    if(relZ<0)relZ+=TRACK_LEN;
+    let near=project(0,relZ,CAM_H,W,H);
+    let far=project(0,relZ+SEG_LEN,CAM_H,W,H);
+    if(near.y>=maxY)continue;
+    drawSeg(ctx,W,seg,near,far);
+    maxY=near.y;
+    if(seg.tree&&i<DRAW_DIST-4){
+      drawTree(ctx,near.x+near.w*1.5,near.y,near.w*0.06);
+      drawTree(ctx,near.x-near.w*1.5,near.y,near.w*0.06);
+    }
+  }
+  Object.values(remotePlayers).forEach(rp=>{
+    let relPos=rp.pos-pos;
+    if(relPos>0&&relPos<8000){
+      let depth=relPos/6000;
+      let rNear=project(0,relPos,CAM_H,W,H);
+      let scale=0.35+depth*0.5;
+      drawRemoteCar(ctx,W,H,rNear.x+rp.x*W*0.28,rNear.y,rNear.w,rp.color,rp.name,scale);
+    }
+  });
+  drawPlayerCar(ctx,W,H,px,speed);
+}
+
+function project(wx,wz,camH,W,H){
+  if(wz<=0)return{x:W/2,y:H,w:0};
+  let depth=(camH/100)/wz;
+  let sx=W/2*(1+depth*wx/ROAD_W);
+  let sy=H/2-depth*camH*0.5;
+  let sw=depth*ROAD_W*W/2;
+  return{x:sx,y:Math.max(0,Math.min(H,sy)),w:Math.max(0,sw)};
+}
+
+function buildSegData(){
+  return Array.from({length:SEGS},(_,i)=>{
+    let even=Math.floor(i/4)%2===0,ge=Math.floor(i/10)%2===0;
+    return{road:even?'#2a2a2a':'#252525',grass:ge?'#0a2a0a':'#0d320d',rumble:even?'#cc2222':'#cccccc',dash:(i%8)<4,tree:(i%10)===0};
+  });
+}
+
+function drawSky(ctx,W,H){
+  let horizon=H*0.44;
+  let g=ctx.createLinearGradient(0,0,0,horizon);
+  g.addColorStop(0,'#050510');g.addColorStop(0.6,'#0a0a1a');g.addColorStop(1,'#0f0f28');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,horizon);
+  let rand=new Xrand(42);
+  for(let i=0;i<70;i++){
+    let sx=rand.next()*W,sy=rand.next()*horizon*0.9,sr=rand.next()*1.2+0.3,op=0.3+rand.next()*0.6;
+    ctx.fillStyle=`rgba(255,255,255,${op.toFixed(2)})`;ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle='#ffeedd';ctx.beginPath();ctx.arc(W*0.8,horizon*0.2,14,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(255,238,170,0.1)';ctx.beginPath();ctx.arc(W*0.8,horizon*0.2,28,0,Math.PI*2);ctx.fill();
+}
+
+class Xrand{constructor(s){this.s=s}next(){this.s=(this.s*9301+49297)%233280;return this.s/233280}}
+
+function drawSeg(ctx,W,seg,near,far){
+  trap(ctx,seg.grass,0,far.y,W,0,near.y,W);
+  trap(ctx,seg.rumble,far.x,far.y,far.w*1.1,near.x,near.y,near.w*1.1);
+  trap(ctx,seg.road,far.x,far.y,far.w,near.x,near.y,near.w);
+  if(seg.dash)trap(ctx,'rgba(255,255,255,0.75)',far.x,far.y,far.w*0.022,near.x,near.y,near.w*0.022);
+  trap(ctx,'rgba(255,255,255,0.18)',far.x+far.w*.33,far.y,far.w*.01,near.x+near.w*.33,near.y,near.w*.01);
+  trap(ctx,'rgba(255,255,255,0.18)',far.x-far.w*.33,far.y,far.w*.01,near.x-near.w*.33,near.y,near.w*.01);
+}
+
+function trap(ctx,col,x1,y1,w1,x2,y2,w2){
+  ctx.fillStyle=col;ctx.beginPath();
+  ctx.moveTo(x1-w1,y1);ctx.lineTo(x1+w1,y1);ctx.lineTo(x2+w2,y2);ctx.lineTo(x2-w2,y2);
+  ctx.closePath();ctx.fill();
+}
+
+function drawTree(ctx,x,y,s){
+  if(x<-s*3||x>ctx.canvas.width+s*3)return;
+  ctx.fillStyle='#3a2000';ctx.fillRect(x-s*.25,y-s*3,s*.5,s*3);
+  ctx.fillStyle='#003800';ctx.beginPath();ctx.moveTo(x,y-s*7);ctx.lineTo(x-s*2,y-s*2.5);ctx.lineTo(x+s*2,y-s*2.5);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#005000';ctx.beginPath();ctx.moveTo(x,y-s*8.5);ctx.lineTo(x-s*1.5,y-s*4.5);ctx.lineTo(x+s*1.5,y-s*4.5);ctx.closePath();ctx.fill();
+}
+
+function drawRemoteCar(ctx,W,H,cx,cy,rw,color,name,scale){
+  if(cy<H*0.44||cy>H*0.96)return;
+  let cw=W*.22*scale,ch=cw*.42;
+  ctx.fillStyle=color;
+  ctx.beginPath();ctx.moveTo(cx-cw*.47,cy+ch*.38);ctx.lineTo(cx-cw*.5,cy+ch*.05);ctx.lineTo(cx-cw*.34,cy-ch*.18);ctx.lineTo(cx-cw*.18,cy-ch*.48);ctx.lineTo(cx+cw*.18,cy-ch*.48);ctx.lineTo(cx+cw*.34,cy-ch*.18);ctx.lineTo(cx+cw*.5,cy+ch*.05);ctx.lineTo(cx+cw*.47,cy+ch*.38);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,0.7)';ctx.font=`bold ${Math.round(10*scale)}px Inter,sans-serif`;ctx.textAlign='center';
+  ctx.fillText(name,cx,cy-ch*.7);
+  ctx.fillStyle='#fff';ctx.fillText(name,cx,cy-ch*.7-1);
+}
+
+function drawPlayerCar(ctx,W,H,px,speed){
+  let cw=W*.27,ch=cw*.42,cx=W/2+px*W*.3,cy=H*.82;
+  ctx.fillStyle='rgba(0,0,0,0.4)';ctx.beginPath();ctx.ellipse(cx,cy+ch*.5,cw*.75,ch*.18,0,0,Math.PI*2);ctx.fill();
+  let g=ctx.createLinearGradient(cx,cy-ch*.5,cx,cy+ch*.4);
+  g.addColorStop(0,myColor||'#e8ff00');g.addColorStop(1,shadeColor(myColor||'#e8ff00',-40));
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.moveTo(cx-cw*.47,cy+ch*.38);ctx.lineTo(cx-cw*.5,cy+ch*.05);ctx.lineTo(cx-cw*.34,cy-ch*.18);ctx.lineTo(cx-cw*.18,cy-ch*.48);ctx.lineTo(cx+cw*.18,cy-ch*.48);ctx.lineTo(cx+cw*.34,cy-ch*.18);ctx.lineTo(cx+cw*.5,cy+ch*.05);ctx.lineTo(cx+cw*.47,cy+ch*.38);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#1a2832';
+  ctx.beginPath();ctx.moveTo(cx-cw*.15,cy-ch*.42);ctx.lineTo(cx-cw*.27,cy-ch*.1);ctx.lineTo(cx+cw*.27,cy-ch*.1);ctx.lineTo(cx+cw*.15,cy-ch*.42);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.1)';ctx.beginPath();ctx.moveTo(cx-cw*.14,cy-ch*.4);ctx.lineTo(cx-cw*.06,cy-ch*.4);ctx.lineTo(cx-cw*.16,cy-ch*.12);ctx.closePath();ctx.fill();
+  wheel(ctx,cx-cw*.38,cy+ch*.28,cw*.11);wheel(ctx,cx+cw*.38,cy+ch*.28,cw*.11);
+  ctx.fillStyle='#fff';ctx.fillRect(cx-cw*.42,cy-ch*.08,cw*.13,ch*.07);ctx.fillRect(cx+cw*.29,cy-ch*.08,cw*.13,ch*.07);
+}
+
+function wheel(ctx,x,y,r){
+  ctx.fillStyle='#111';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#777';ctx.beginPath();ctx.arc(x,y,r*.65,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#333';ctx.beginPath();ctx.arc(x,y,r*.25,0,Math.PI*2);ctx.fill();
+}
+
+function shadeColor(hex,pct){
+  let n=parseInt(hex.replace('#',''),16),t=pct<0?0:255,p=Math.abs(pct)/100;
+  let R=(n>>16),G=(n>>8&0xFF),B=(n&0xFF);
+  return'#'+[Math.round((t-R)*p+R),Math.round((t-G)*p+G),Math.round((t-B)*p+B)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+
+function updateHUD(){
+  let spdKmh=Math.round(speed*.35);
+  document.getElementById('spd-num').textContent=spdKmh;
+  let arc=Math.min(spdKmh/250,1)*239;
+  document.getElementById('speed-arc').setAttribute('stroke-dasharray',arc+' 239');
+  document.getElementById('speed-arc').setAttribute('stroke',spdKmh>180?'#ff3b30':spdKmh>120?'#ff6b00':'#e8ff00');
+  document.getElementById('hud-lap').textContent=(lap+1)+'/'+totalLaps;
+  document.getElementById('hud-pos').textContent=ordinal(racePos);
+  document.getElementById('hud-players').textContent=Object.keys(remotePlayers).length+1;
+  let ms=Math.floor(elapsed),s=Math.floor(ms/1000)%60,m=Math.floor(ms/60000),mss=Math.floor(ms%1000/10);
+  document.getElementById('hud-timer').textContent=m+':'+(String(s)).padStart(2,'0')+'.'+(String(mss)).padStart(2,'0');
+}
+
+function ordinal(n){return['1ST','2ND','3RD'][n-1]||n+'TH'}
+
+function togglePause(){
+  paused=!paused;
+  document.getElementById('pause-overlay').classList[paused?'remove':'add']('hidden');
+  if(!paused){prevT=0;requestAnimationFrame(gameLoop)}
+}
+
+function finishRace(){
+  finished=true;cancelAnimationFrame(animId);if(syncTimer)clearInterval(syncTimer);
+  document.getElementById('finish-overlay').classList.remove('hidden');
+  document.getElementById('finish-medal').textContent=['🥇','🥈','🥉'][racePos-1]||'🏁';
+  document.getElementById('finish-pos').textContent=racePos===1?'1st Place! 🏆':racePos===2?'2nd Place':'3rd Place';
+  let ms=Math.floor(elapsed),s=Math.floor(ms/1000)%60,mn=Math.floor(ms/60000),mss=Math.floor(ms%1000/10);
+  document.getElementById('finish-time').textContent='Time: '+mn+':'+(String(s)).padStart(2,'0')+'.'+(String(mss)).padStart(2,'0');
+}
+
+function quitRace(){
+  finished=true;cancelAnimationFrame(animId);if(syncTimer)clearInterval(syncTimer);
+  ['countdown-overlay','pause-overlay','finish-overlay'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  showHome();
+}
+
+function setCtrl(k,v){
+  if(k==='left')leftOn=v;if(k==='right')rightOn=v;if(k==='gas')gasOn=v;if(k==='brk')brkOn=v;
+  let ids={left:'btn-left',right:'btn-right',gas:'btn-gas',brk:'btn-brk'};
+  document.getElementById(ids[k])?.classList[v?'add':'remove']('pressed');
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a')setCtrl('left',true);
+  if(e.key==='ArrowRight'||e.key==='d')setCtrl('right',true);
+  if(e.key==='ArrowUp'||e.key==='w')setCtrl('gas',true);
+  if(e.key==='ArrowDown'||e.key==='s')setCtrl('brk',true);
+  if(e.key==='Escape')togglePause();
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a')setCtrl('left',false);
+  if(e.key==='ArrowRight'||e.key==='d')setCtrl('right',false);
+  if(e.key==='ArrowUp'||e.key==='w')setCtrl('gas',false);
+  if(e.key==='ArrowDown'||e.key==='s')setCtrl('brk',false);
+});
+
+window.addEventListener('resize',()=>{
+  let cv=document.getElementById('game-canvas');
+  if(!cv.classList.contains('hidden')){cv.width=window.innerWidth;cv.height=window.innerHeight}
+});
+
+// Home car animation
+function drawHomeCar(){
+  let cv=document.getElementById('car-canvas');if(!cv)return;
+  let ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  let cx=W/2,cy=H/2;
+  let g=ctx.createLinearGradient(cx,cy-50,cx,cy+30);
+  g.addColorStop(0,'#e8ff00');g.addColorStop(1,'#b8cc00');
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.moveTo(cx-88,cy+22);ctx.lineTo(cx-96,cy+6);ctx.lineTo(cx-80,cy-10);ctx.lineTo(cx-50,cy-36);ctx.lineTo(cx-20,cy-46);ctx.lineTo(cx+20,cy-46);ctx.lineTo(cx+50,cy-36);ctx.lineTo(cx+80,cy-10);ctx.lineTo(cx+96,cy+6);ctx.lineTo(cx+88,cy+22);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#1a2832';ctx.beginPath();ctx.moveTo(cx-44,cy-30);ctx.lineTo(cx-18,cy-42);ctx.lineTo(cx+18,cy-42);ctx.lineTo(cx+44,cy-30);ctx.lineTo(cx+28,cy-18);ctx.lineTo(cx-28,cy-18);ctx.closePath();ctx.fill();
+  wheel(ctx,cx-68,cy+22,20);wheel(ctx,cx+68,cy+22,20);
+  ctx.fillStyle='rgba(232,255,0,0.2)';ctx.beginPath();ctx.ellipse(cx,cy+40,90,12,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillRect(cx-78,cy-6,16,6);ctx.fillRect(cx+62,cy-6,16,6);
+  let t=Date.now()/1000;
+  cv.style.transform=`translateY(${(Math.sin(t*1.2)*5).toFixed(1)}px)`;
+  requestAnimationFrame(drawHomeCar);
+}
+drawHomeCar();
+</script>
+</body>
+</html>
